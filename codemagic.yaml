@@ -17,6 +17,8 @@ workflows:
           export FLUTTER_ROOT="${FLUTTER_ROOT:-$(dirname "$(dirname "$(which flutter)")")}"
 
           pwsh -File lib/scripts/build.ps1
+          # 让补丁脚本按版本号（而不是按文件名字母顺序）挑选依赖目录
+          sed -i '' 's/Select-Object -Last 1/Sort-Object { [version]($_.Name -replace ".*-","") } | Select-Object -Last 1/' lib/scripts/patch.ps1
           pwsh -File lib/scripts/patch.ps1 iOS
           flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
 
