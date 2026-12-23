@@ -1,0 +1,28 @@
+workflows:
+  ios-unsigned:
+    name: iOS unsigned ipa
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.50.3
+      xcode: latest
+    scripts:
+      - name: Build unsigned ipa
+        script: |
+          set -e
+          command -v pwsh >/dev/null || brew install powershell
+          # 项目脚本原本为 GitHub Actions 写的，这里补上它需要的变量
+          export GITHUB_WORKSPACE="$CM_BUILD_DIR"
+          export GITHUB_ENV="$CM_BUILD_DIR/gh_env"
+          export FLUTTER_ROOT="${FLUTTER_ROOT:-$(dirname "$(dirname "$(which flutter)")")}"
+
+          pwsh -File lib/scripts/build.ps1
+          pwsh -File lib/scripts/patch.ps1 iOS
+          flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
+
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          zip -r9 PiliPlus_unsigned.ipa Payload
+    artifacts:
+      - PiliPlus_unsigned.ipa
